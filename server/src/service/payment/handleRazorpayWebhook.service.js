@@ -178,14 +178,6 @@ const handleRazorpayWebhookService = async (webhookEvent) => {
     return { processed: true, duplicate: true };
   }
 
-  console.log('Payment before update:', {
-    id: payment._id.toString(),
-    providerOrderId: payment.providerOrderId,
-    status: payment.status,
-    providerPaymentId: payment.providerPaymentId,
-    incomingPaymentId: razorpayPayment.id,
-  });
-
   const session = await mongoose.startSession();
 
   try {
