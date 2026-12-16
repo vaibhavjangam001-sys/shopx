@@ -10,14 +10,19 @@ const updatePaymentRefundRepository = async (
       _id: paymentId,
       status: 'SUCCESS',
       $expr: {
-        $lte: [{ $add: ['$refundedAmount', refundAmount] }, '$amount'],
+        $lte: [
+          {
+            $add: [{ $ifNull: ['$refundedAmount', 0] }, refundAmount],
+          },
+          '$amount',
+        ],
       },
     },
     [
       {
         $set: {
           refundedAmount: {
-            $add: ['$refundedAmount', refundAmount],
+            $add: [{ $ifNull: ['$refundedAmount', 0] }, refundAmount],
           },
         },
       },
@@ -45,6 +50,7 @@ const updatePaymentRefundRepository = async (
     ],
     {
       returnDocument: 'after',
+      updatePipeline: true,
       ...(session && { session }),
     }
   );

@@ -17,7 +17,7 @@ const refundRouter = Router();
 refundRouter.post(
   '/',
   authenticationMiddleware,
-  authorizeMiddleware(ROLES.USER),
+  authorizeMiddleware(ROLES.USER, ROLES.ADMIN),
   createRefundValidator,
   validationMiddleware,
   createRefundController
