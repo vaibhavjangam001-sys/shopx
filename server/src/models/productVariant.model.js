@@ -36,6 +36,13 @@ const productVariantSchema = new mongoose.Schema(
       min: [0, 'Variant Stock cannot be negative.'],
     },
 
+    reservedStock: {
+      type: Number,
+      required: true,
+      default: 0,
+      min: [0, 'Reserved stock cannot be negative.'],
+    },
+
     attributes: {
       type: Map,
       of: String,
@@ -63,6 +70,10 @@ const productVariantSchema = new mongoose.Schema(
     timestamps: true,
   }
 );
+
+productVariantSchema.virtual('availableStock').get(function () {
+  return this.stock - this.reservedStock;
+});
 
 const ProductVariant = mongoose.model('ProductVariant', productVariantSchema);
 

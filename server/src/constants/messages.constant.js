@@ -165,12 +165,23 @@ const MESSAGES = Object.freeze({
     FAILED_REFUND: 'Failed to refund.',
   },
 
+  STOCK_RESERVATION: {
+    INVALID_QUANTITY: 'Reservation quantity must be a positive integer.',
+    FAILED_CREATE: 'Failed to create stock reservation.',
+    NOT_FOUND: 'Stock reservation not found.',
+    NOT_PENDING: 'Stock reservation is not pending.',
+    EXPIRED: 'Stock reservation has expired.',
+    FAILED_CONFIRM: 'Stock reservation could not be confirmed.',
+    UNABLE_CONFIRM: 'Unable to confirm product variant stock.',
+  },
+
   RAZORPAY: {
     INVALID_WEBHOOK: 'Invalid webhook signature',
   },
 
   SERVER: {
     INTERNAL_ERROR: 'Internal server error.',
+    EMPTY_SESSION: 'Transaction session is required.',
   },
 
   VALIDATION: {

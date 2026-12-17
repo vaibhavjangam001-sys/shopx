@@ -7,3 +7,6 @@ export { default as deleteProductVariantRepository } from './deleteProductVarian
 export { default as increaseProductVariantStockRepository } from './increaseProductVariantStock.repository.js';
 export { default as decreaseProductVariantStockRepository } from './decreaseProductVariantStock.repository.js';
 export { default as restoreProductVariantStockRepository } from './restoreProductVariantStock.repository.js';
+export { default as reserveProductVariantStockRepository } from './reserveProductVariantStock.repository.js';
+export { default as confirmProductVariantStockRepository } from './confirmProductVariantStock.repository.js';
+export { default as releaseProductVariantStockRepository } from './releaseProductVariantStock.repository.js';

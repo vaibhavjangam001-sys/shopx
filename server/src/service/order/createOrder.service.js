@@ -5,10 +5,8 @@ import {
   clearCartRepository,
   getCartByUserIdRepository,
 } from '../../repositories/cart/index.js';
-import {
-  decreaseProductVariantStockRepository,
-  getProductVariantByIdRepository,
-} from '../../repositories/productVariant/index.js';
+import { getProductVariantByIdRepository } from '../../repositories/productVariant/index.js';
+import { createStockReservationService } from '../stockReservation/index.js';
 import { getAddressByIdRepository } from '../../repositories/address/index.js';
 import { createOrderRepository } from '../../repositories/order/index.js';
 import crypto from 'crypto';
@@ -63,10 +61,12 @@ const createOrderService = async (userId, orderData) => {
           );
         }
 
-        if (variant.stock < cartItem.quantity) {
+        const availableStock = variant.stock - (variant.reservedStock ?? 0);
+
+        if (availableStock < cartItem.quantity) {
           throw new ApiError(
-            HTTP_STATUS.BAD_REQUEST,
-            `Insufficient stock for ${variant.sku}.`
+            HTTP_STATUS.CONFLICT,
+            MESSAGES.PRODUCT_VARIANT.INSUFFICIENT_STOCK
           );
         }
 
@@ -116,27 +116,22 @@ const createOrderService = async (userId, orderData) => {
         totalAmount,
       };
 
-      for (const cartItem of cart.items) {
-        const updatedVariant = await decreaseProductVariantStockRepository(
-          cartItem.productVariant,
-          cartItem.quantity,
-          session
-        );
-
-        if (!updatedVariant) {
-          throw new ApiError(
-            HTTP_STATUS.CONFLICT,
-            `Insufficient stock for ${cartItem.productVariant}.`
-          );
-        }
-      }
-
       createdOrder = await createOrderRepository(newOrderData, session);
 
       if (!createdOrder) {
         throw new ApiError(
           HTTP_STATUS.INTERNAL_SERVER_ERROR,
           MESSAGES.ORDER.CREATE_FAILED
+        );
+      }
+
+      for (const cartItem of cart.items) {
+        await createStockReservationService(
+          createdOrder._id,
+          userId,
+          cartItem.productVariant,
+          cartItem.quantity,
+          session
         );
       }
 

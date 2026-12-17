@@ -11,3 +11,4 @@ export { default as Coupon } from './coupon.model.js';
 export { default as Payment } from './payment.model.js';
 export { default as PaymentAttempt } from './paymentAttempt.model.js';
 export { default as Refund } from './refund.model.js';
+export { default as StockReservation } from './stockReservation.model.js';
