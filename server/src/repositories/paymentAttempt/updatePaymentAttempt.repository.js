@@ -1,17 +1,22 @@
 import { PaymentAttempt } from '../../models/index.js';
 
 const updatePaymentAttemptRepository = async ({
+  providerOrderId,
   providerPaymentId,
   status,
   failureReason,
   paidAt,
   session = null,
 }) => {
-  if (!providerPaymentId) {
+  if (!providerOrderId) {
     return null;
   }
 
   const updateFields = {};
+
+  if (providerPaymentId !== undefined) {
+    updateFields.providerPaymentId = providerPaymentId;
+  }
 
   if (status !== undefined) {
     updateFields.status = status;
@@ -30,7 +35,7 @@ const updatePaymentAttemptRepository = async ({
   }
 
   return PaymentAttempt.findOneAndUpdate(
-    { providerPaymentId },
+    { providerOrderId },
     {
       $set: updateFields,
     },

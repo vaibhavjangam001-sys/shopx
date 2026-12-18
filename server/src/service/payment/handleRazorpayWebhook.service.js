@@ -15,6 +15,8 @@ import {
   updateOrderRepository,
 } from '../../repositories/order/index.js';
 import { HTTP_STATUS, MESSAGES } from '../../constants/index.js';
+import { getStockReservationsByOrderIdRepository } from '../../repositories/stockReservation/index.js';
+import { confirmStockReservationService } from '../../service/stockReservation/index.js';
 
 const handleRazorpayWebhookService = async (webhookEvent) => {
   const { event, payload } = webhookEvent;
@@ -259,6 +261,22 @@ const handleRazorpayWebhookService = async (webhookEvent) => {
           HTTP_STATUS.BAD_REQUEST,
           MESSAGES.ORDER.INVALID_ORDER_DETAILS
         );
+      }
+
+      const reservations = await getStockReservationsByOrderIdRepository(
+        order._id,
+        session
+      );
+
+      if (!reservations.length) {
+        throw new ApiError(
+          HTTP_STATUS.NOT_FOUND,
+          MESSAGES.STOCK_RESERVATION.NOT_FOUND
+        );
+      }
+
+      for (const reservation of reservations) {
+        await confirmStockReservationService(reservation._id, session);
       }
 
       // 6. Confirm Order.

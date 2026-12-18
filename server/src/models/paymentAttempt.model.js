@@ -11,6 +11,14 @@ const paymentAttemptSchema = new mongoose.Schema(
 
     providerPaymentId: {
       type: String,
+      default: null,
+      unique: true,
+      sparse: true,
+      trim: true,
+    },
+
+    providerOrderId: {
+      type: String,
       required: true,
       unique: true,
       trim: true,

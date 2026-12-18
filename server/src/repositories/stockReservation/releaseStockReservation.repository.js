@@ -10,6 +10,7 @@ const releaseStockReservationRepository = (
     {
       _id: reservationId,
       status: 'PENDING',
+      expiresAt: { $gt: currentTime },
     },
     {
       $set: {

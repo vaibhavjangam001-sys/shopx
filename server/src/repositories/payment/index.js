@@ -6,3 +6,4 @@ export { default as getPaymentByIdRepository } from './getPaymentById.repository
 export { default as markPaymentFailedRepository } from './markPaymentFailed.repository.js';
 export { default as getPaymentsRepository } from './getPayments.repository.js';
 export { default as updatePaymentRefundRepository } from './updatePaymentRefund.repository.js';
+export { default as updatePaymentOrderRepository } from './updatePaymentOrder.repository.js';

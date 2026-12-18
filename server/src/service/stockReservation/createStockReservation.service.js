@@ -7,8 +7,8 @@ const RESERVATION_DURATION = 15 * 60 * 1000;
 
 const createStockReservationService = async (
   orderId,
-  productVariantId,
   userId,
+  productVariantId,
   quantity,
   session
 ) => {
@@ -35,6 +35,8 @@ const createStockReservationService = async (
       MESSAGES.PRODUCT_VARIANT.INSUFFICIENT_STOCK
     );
   }
+
+  console.log('hi2');
 
   const expiresAt = new Date(Date.now() + RESERVATION_DURATION);
 

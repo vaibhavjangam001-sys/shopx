@@ -173,6 +173,7 @@ const MESSAGES = Object.freeze({
     EXPIRED: 'Stock reservation has expired.',
     FAILED_CONFIRM: 'Stock reservation could not be confirmed.',
     UNABLE_CONFIRM: 'Unable to confirm product variant stock.',
+    UNABLE_RELEASE: 'Unable to release product variant stock.',
   },
 
   RAZORPAY: {
