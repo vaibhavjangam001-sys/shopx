@@ -1,13 +1,11 @@
 import mongoose from 'mongoose';
 import { ApiError } from '../../utils/index.js';
 import {
-  getPaymentByProviderOrderId,
   updatePaymentRepository,
-  markPaymentFailedRepository,
+  getPaymentByIdRepository,
 } from '../../repositories/payment/index.js';
 import {
-  createPaymentAttemptRepository,
-  getPaymentAttemptByProviderPaymentIdRepository,
+  getPaymentAttemptByProviderOrderIdRepository,
   updatePaymentAttemptRepository,
 } from '../../repositories/paymentAttempt/index.js';
 import {
@@ -35,7 +33,15 @@ const handleRazorpayWebhookService = async (webhookEvent) => {
       );
     }
 
-    const payment = await getPaymentByProviderOrderId(razorpayPayment.order_id);
+    const paymentAttempt = await getPaymentAttemptByProviderOrderIdRepository(
+      razorpayPayment.order_id
+    );
+
+    if (!paymentAttempt) {
+      throw new ApiError(HTTP_STATUS.NOT_FOUND, MESSAGES.PAYMENT.NOT_FOUND);
+    }
+
+    const payment = await getPaymentByIdRepository(paymentAttempt.payment);
 
     if (!payment) {
       throw new ApiError(HTTP_STATUS.NOT_FOUND, MESSAGES.PAYMENT.NOT_FOUND);
@@ -68,14 +74,11 @@ const handleRazorpayWebhookService = async (webhookEvent) => {
       };
     }
 
-    const existingAttempt =
-      await getPaymentAttemptByProviderPaymentIdRepository(razorpayPayment.id);
-
-    // Duplicate webhook protection.
-    if (existingAttempt) {
+    if (paymentAttempt.status === 'SUCCESS') {
       return {
         processed: true,
-        duplicate: true,
+        ignored: true,
+        reason: 'ATTEMPT_ALREADY_SUCCESSFUL',
       };
     }
 
@@ -89,25 +92,15 @@ const handleRazorpayWebhookService = async (webhookEvent) => {
 
     try {
       await session.withTransaction(async () => {
-        // Save every unique failed attempt.
-        await createPaymentAttemptRepository(
-          {
-            payment: payment._id,
-            providerPaymentId: razorpayPayment.id,
-            status: 'FAILED',
-            failureReason,
-          },
-          session
-        );
-
-        // Update overall Payment status.
-        const updatedPayment = await markPaymentFailedRepository({
-          paymentId: payment._id,
+        const updatedAttempt = await updatePaymentAttemptRepository({
+          providerOrderId: razorpayPayment.order_id,
+          providerPaymentId: razorpayPayment.id,
+          status: 'FAILED',
           failureReason,
           session,
         });
 
-        if (!updatedPayment) {
+        if (!updatedAttempt) {
           throw new ApiError(
             HTTP_STATUS.CONFLICT,
             MESSAGES.PAYMENT.UPDATE_FAILED
@@ -151,7 +144,15 @@ const handleRazorpayWebhookService = async (webhookEvent) => {
     );
   }
 
-  const payment = await getPaymentByProviderOrderId(razorpayPayment.order_id);
+  const paymentAttempt = await getPaymentAttemptByProviderOrderIdRepository(
+    razorpayPayment.order_id
+  );
+
+  if (!paymentAttempt) {
+    throw new ApiError(HTTP_STATUS.NOT_FOUND, MESSAGES.PAYMENT.NOT_FOUND);
+  }
+
+  const payment = await getPaymentByIdRepository(paymentAttempt.payment);
 
   if (!payment) {
     throw new ApiError(HTTP_STATUS.NOT_FOUND, MESSAGES.PAYMENT.NOT_FOUND);
@@ -186,52 +187,22 @@ const handleRazorpayWebhookService = async (webhookEvent) => {
     await session.withTransaction(async () => {
       const paidAt = new Date();
 
-      // 1. Check whether this payment attempt already exists.
-      const existingAttempt =
-        await getPaymentAttemptByProviderPaymentIdRepository(
-          razorpayPayment.id,
-          session
-        );
+      const updatedAttempt = await updatePaymentAttemptRepository({
+        providerOrderId: razorpayPayment.order_id,
+        providerPaymentId: razorpayPayment.id,
+        status: 'SUCCESS',
+        failureReason: null,
+        paidAt,
+        session,
+      });
 
-      if (existingAttempt) {
-        // Ensure attempt belongs to the same Payment.
-        if (existingAttempt.payment.toString() !== payment._id.toString()) {
-          throw new ApiError(
-            HTTP_STATUS.CONFLICT,
-            MESSAGES.PAYMENT.ALREADY_COMPLETED
-          );
-        }
-
-        // 2. Update existing attempt.
-        const updatedAttempt = await updatePaymentAttemptRepository({
-          providerPaymentId: razorpayPayment.id,
-          status: 'SUCCESS',
-          failureReason: null,
-          paidAt,
-          session,
-        });
-
-        if (!updatedAttempt) {
-          throw new ApiError(
-            HTTP_STATUS.CONFLICT,
-            MESSAGES.PAYMENT.UPDATE_FAILED
-          );
-        }
-      } else {
-        // 3. Create new successful attempt.
-        await createPaymentAttemptRepository(
-          {
-            payment: payment._id,
-            providerPaymentId: razorpayPayment.id,
-            status: 'SUCCESS',
-            failureReason: null,
-            paidAt,
-          },
-          session
+      if (!updatedAttempt) {
+        throw new ApiError(
+          HTTP_STATUS.CONFLICT,
+          MESSAGES.PAYMENT.UPDATE_FAILED
         );
       }
 
-      // 4. Update main Payment document.
       const updatedPayment = await updatePaymentRepository({
         paymentId: payment._id,
         providerPaymentId: razorpayPayment.id,
@@ -247,8 +218,8 @@ const handleRazorpayWebhookService = async (webhookEvent) => {
 
       // 5. Find Order.
       const order = await getOrderByIdRepository(
-        payment.user,
-        payment.order,
+        payment.user._id,
+        payment.order._id,
         session
       );
 
@@ -281,7 +252,7 @@ const handleRazorpayWebhookService = async (webhookEvent) => {
 
       // 6. Confirm Order.
       const updatedOrder = await updateOrderRepository(
-        payment.order,
+        payment.order._id,
         { status: 'CONFIRMED' },
         session
       );
