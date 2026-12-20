@@ -20,6 +20,7 @@ const updatePaymentOrderRepository = (
         status: 'CREATED',
         providerPaymentId: null,
         failureReason: null,
+        paidAt: null,
       },
     },
     {

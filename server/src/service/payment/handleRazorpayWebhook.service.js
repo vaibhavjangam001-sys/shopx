@@ -88,10 +88,16 @@ const handleRazorpayWebhookService = async (webhookEvent) => {
       razorpayPayment.error_code ||
       'Payment failed';
 
+    let ignored = false;
+    let duplicate = false;
+
     const session = await mongoose.startSession();
 
     try {
       await session.withTransaction(async () => {
+        ignored = false;
+        duplicate = false;
+
         const updatedAttempt = await updatePaymentAttemptRepository({
           providerOrderId: razorpayPayment.order_id,
           providerPaymentId: razorpayPayment.id,
@@ -101,6 +107,42 @@ const handleRazorpayWebhookService = async (webhookEvent) => {
         });
 
         if (!updatedAttempt) {
+          const currentAttempt =
+            await getPaymentAttemptByProviderOrderIdRepository(
+              razorpayPayment.order_id,
+              session
+            );
+
+          if (!currentAttempt) {
+            throw new ApiError(
+              HTTP_STATUS.NOT_FOUND,
+              MESSAGES.PAYMENT.NOT_FOUND
+            );
+          }
+
+          if (currentAttempt.status === 'SUCCESS') {
+            ignored = true;
+            return;
+          }
+
+          if (
+            currentAttempt.status === 'FAILED' &&
+            currentAttempt.providerPaymentId === razorpayPayment.id
+          ) {
+            duplicate = true;
+            return;
+          }
+
+          if (
+            currentAttempt.status === 'FAILED' &&
+            currentAttempt.providerPaymentId !== razorpayPayment.id
+          ) {
+            throw new ApiError(
+              HTTP_STATUS.CONFLICT,
+              MESSAGES.PAYMENT.ALREADY_COMPLETED
+            );
+          }
+
           throw new ApiError(
             HTTP_STATUS.CONFLICT,
             MESSAGES.PAYMENT.UPDATE_FAILED
@@ -118,6 +160,22 @@ const handleRazorpayWebhookService = async (webhookEvent) => {
       throw error;
     } finally {
       await session.endSession();
+    }
+
+    if (ignored) {
+      return {
+        processed: true,
+        ignored: true,
+        reason: 'ATTEMPT_ALREADY_SUCCESSFUL',
+      };
+    }
+
+    if (duplicate) {
+      return {
+        processed: true,
+        duplicate: true,
+        reason: 'ATTEMPT_ALREADY_FAILED',
+      };
     }
 
     return {
@@ -170,6 +228,21 @@ const handleRazorpayWebhookService = async (webhookEvent) => {
     );
   }
 
+  if (paymentAttempt.status === 'SUCCESS') {
+    if (paymentAttempt.providerPaymentId !== razorpayPayment.id) {
+      throw new ApiError(
+        HTTP_STATUS.CONFLICT,
+        MESSAGES.PAYMENT.ALREADY_COMPLETED
+      );
+    }
+
+    return {
+      processed: true,
+      duplicate: true,
+      reason: 'ATTEMPT_ALREADY_SUCCESSFUL',
+    };
+  }
+
   if (payment.status === 'SUCCESS') {
     if (payment.providerPaymentId !== razorpayPayment.id) {
       throw new ApiError(
@@ -178,13 +251,41 @@ const handleRazorpayWebhookService = async (webhookEvent) => {
       );
     }
 
-    return { processed: true, duplicate: true };
+    return {
+      processed: true,
+      duplicate: true,
+      reason: 'PAYMENT_ALREADY_SUCCESSFUL',
+    };
   }
 
+  let duplicate = false;
   const session = await mongoose.startSession();
 
   try {
     await session.withTransaction(async () => {
+      duplicate = false;
+
+      const currentAttempt = await getPaymentAttemptByProviderOrderIdRepository(
+        razorpayPayment.order_id,
+        session
+      );
+
+      if (!currentAttempt) {
+        throw new ApiError(HTTP_STATUS.NOT_FOUND, MESSAGES.PAYMENT.NOT_FOUND);
+      }
+
+      if (currentAttempt.status === 'SUCCESS') {
+        if (currentAttempt.providerPaymentId !== razorpayPayment.id) {
+          throw new ApiError(
+            HTTP_STATUS.CONFLICT,
+            MESSAGES.PAYMENT.ALREADY_COMPLETED
+          );
+        }
+
+        duplicate = true;
+        return;
+      }
+
       const paidAt = new Date();
 
       const updatedAttempt = await updatePaymentAttemptRepository({
@@ -266,6 +367,14 @@ const handleRazorpayWebhookService = async (webhookEvent) => {
     });
   } finally {
     await session.endSession();
+  }
+
+  if (duplicate) {
+    return {
+      processed: true,
+      duplicate: true,
+      reason: 'ATTEMPT_ALREADY_SUCCESSFUL',
+    };
   }
 
   return { processed: true, duplicate: false };

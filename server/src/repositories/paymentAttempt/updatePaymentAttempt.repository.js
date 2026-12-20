@@ -37,11 +37,11 @@ const updatePaymentAttemptRepository = async ({
   const filter = { providerOrderId };
 
   if (status === 'FAILED') {
-    filter.status = { $ne: 'SUCCESS' };
-  }
+    filter.status = 'PENDING';
 
-  if (status == 'SUCCESS') {
-    filter.status = { $in: ['PENDING', 'FAILED'] };
+    if (providerPaymentId !== undefined) {
+      filter.providerPaymentId = null;
+    }
   }
 
   return PaymentAttempt.findOneAndUpdate(

@@ -50,7 +50,7 @@ const createRazorpayOrderService = async (userId, orderId) => {
 
   const existingPayment = await getPaymentByOrderId(order._id);
 
-  if (existingPayment?.status === 'SUCCESS') {
+  if (['SUCCESS', 'REFUNDED'].includes(existingPayment?.status)) {
     throw new ApiError(
       HTTP_STATUS.CONFLICT,
       MESSAGES.PAYMENT.ALREADY_COMPLETED
