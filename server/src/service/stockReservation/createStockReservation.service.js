@@ -12,7 +12,7 @@ const createStockReservationService = async (
   quantity,
   session
 ) => {
-  if (!Number.isInteger(quantity) || quantity < 0) {
+  if (!Number.isInteger(quantity) || quantity <= 0) {
     throw new ApiError(
       HTTP_STATUS.BAD_REQUEST,
       MESSAGES.STOCK_RESERVATION.INVALID_QUANTITY
@@ -35,8 +35,6 @@ const createStockReservationService = async (
       MESSAGES.PRODUCT_VARIANT.INSUFFICIENT_STOCK
     );
   }
-
-  console.log('hi2');
 
   const expiresAt = new Date(Date.now() + RESERVATION_DURATION);
 

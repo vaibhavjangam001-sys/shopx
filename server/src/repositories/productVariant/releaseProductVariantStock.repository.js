@@ -5,6 +5,10 @@ const releaseProductVariantStockRepository = (
   quantity,
   session = null
 ) => {
+  if (!Number.isInteger(quantity) || quantity <= 0) {
+    throw new Error('Quantity must be a positive integer.');
+  }
+
   return ProductVariant.findOneAndUpdate(
     {
       _id: productVariantId,

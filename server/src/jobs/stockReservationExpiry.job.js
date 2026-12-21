@@ -29,11 +29,18 @@ const startStockReservationExpiryJob = () => {
     } catch (error) {
       console.error('Stock reservation expiry job failed:', error);
     } finally {
-      if (session) {
-        await session.endSession();
+      try {
+        if (session) {
+          await session.endSession();
+        }
+      } catch (cleanupError) {
+        console.error(
+          'Stock reservation session cleanup failed:',
+          cleanupError
+        );
+      } finally {
+        isRunning = false;
       }
-
-      isRunning = false;
     }
   });
 

@@ -25,13 +25,6 @@ const createRefundService = async (
     );
   }
 
-  if (payment.status !== 'SUCCESS') {
-    throw new ApiError(
-      HTTP_STATUS.BAD_REQUEST,
-      MESSAGES.REFUND.PAYMENT_NOT_SUCCESSFUL
-    );
-  }
-
   if (!Number.isFinite(amount) || amount <= 0) {
     throw new ApiError(HTTP_STATUS.BAD_REQUEST, MESSAGES.REFUND.INVALID_AMOUNT);
   }
@@ -42,6 +35,13 @@ const createRefundService = async (
     throw new ApiError(
       HTTP_STATUS.BAD_REQUEST,
       MESSAGES.REFUND.AMOUNT_EXCEEDS_REMAINING
+    );
+  }
+
+  if (!['SUCCESS', 'PARTIALLY_REFUNDED'].includes(payment.status)) {
+    throw new ApiError(
+      HTTP_STATUS.BAD_REQUEST,
+      MESSAGES.REFUND.PAYMENT_NOT_SUCCESSFUL
     );
   }
 
