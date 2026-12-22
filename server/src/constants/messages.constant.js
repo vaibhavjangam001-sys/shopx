@@ -26,6 +26,12 @@ const MESSAGES = Object.freeze({
       'Maximum discount is only valid for percentage coupons.',
     UPDATE_FAILED: 'Failed to update coupon.',
     DELETE_FAILED: 'Failed to delete coupon.',
+    IN_ACTIVE: 'Coupon is inactive.',
+    NOT_ACTIVATED: 'Coupon is not active yet',
+    EXPIRED: 'Coupon has expired.',
+    REQUIRED_MINIMUM_AMT: (amount) =>
+      `Minimum order amount of ${amount} is required.`,
+    USAGE_LIMIT_REACHED: 'Coupon usage limit has been reached.',
   },
 
   PRODUCT: {
