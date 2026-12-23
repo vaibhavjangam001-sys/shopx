@@ -3,3 +3,4 @@ export { default as getCouponByIdController } from './getCouponById.controller.j
 export { default as getCouponsController } from './getCoupons.controller.js';
 export { default as updateCouponController } from './updateCoupon.controller.js';
 export { default as deleteCouponController } from './deleteCoupon.controller.js';
+export { default as validateCouponController } from './validateCoupon.controller.js';

@@ -5,6 +5,7 @@ import {
   getCouponsController,
   updateCouponController,
   deleteCouponController,
+  validateCouponController,
 } from '../../controllers/coupon/index.js';
 import {
   authenticationMiddleware,
@@ -17,10 +18,19 @@ import {
   getCouponByIdValidator,
   updateCouponValidator,
   deleteCouponValidator,
+  validateCouponValidator,
 } from '../../validators/coupon/index.js';
 import { ROLES } from '../../constants/index.js';
 
 const couponRouter = Router();
+
+couponRouter.post(
+  '/validate',
+  authenticationMiddleware,
+  validateCouponValidator,
+  validationMiddleware,
+  validateCouponController
+);
 
 // Get all coupons
 couponRouter.get(

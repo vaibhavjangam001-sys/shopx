@@ -32,6 +32,8 @@ const MESSAGES = Object.freeze({
     REQUIRED_MINIMUM_AMT: (amount) =>
       `Minimum order amount of ${amount} is required.`,
     USAGE_LIMIT_REACHED: 'Coupon usage limit has been reached.',
+    USER_USAGE_LIMIT_REACHED:
+      'You have reached the maximum usage limit for this coupon.',
   },
 
   PRODUCT: {

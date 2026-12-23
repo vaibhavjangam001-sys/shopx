@@ -1,6 +1,9 @@
 import { ApiError } from '../../utils/index.js';
 import { HTTP_STATUS, MESSAGES } from '../../constants/index.js';
-import { getCouponByCodeRepository } from '../../repositories/coupon/index.js';
+import {
+  getCouponByCodeRepository,
+  getCouponUserUsageRepository,
+} from '../../repositories/coupon/index.js';
 import { getCartSummaryService } from '../../service/cart/index.js';
 
 const validateCouponService = async (userId, couponCode) => {
@@ -37,6 +40,18 @@ const validateCouponService = async (userId, couponCode) => {
     throw new ApiError(
       HTTP_STATUS.BAD_REQUEST,
       MESSAGES.COUPON.USAGE_LIMIT_REACHED
+    );
+  }
+
+  const couponUserUsage = await getCouponUserUsageRepository(
+    userId,
+    couponCode
+  );
+
+  if (couponUserUsage && couponUserUsage.usedCount >= coupon.perUserLimit) {
+    throw new ApiError(
+      HTTP_STATUS.BAD_REQUEST,
+      MESSAGES.COUPON.USER_USAGE_LIMIT_REACHED
     );
   }
 
