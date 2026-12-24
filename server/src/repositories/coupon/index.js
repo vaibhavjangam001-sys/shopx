@@ -5,4 +5,6 @@ export { default as updateCouponRepository } from './updateCoupon.repository.js'
 export { default as deleteCouponRepository } from './deleteCoupon.repository.js';
 export { default as getCouponByCodeRepository } from './getCouponByCode.repository.js';
 export { default as getCouponUserUsageRepository } from './getCouponUserUsage.repository.js';
-export { default as createCouponUserusageRepository } from './createCouponUserUsage.repository.js';
+export { default as createCouponUserUsageRepository } from './createCouponUserUsage.repository.js';
+export { default as incrementCouponUsageRepository } from './incrementCouponUsage.repository.js';
+export { default as incrementCouponUserUsageRepository } from './incrementCouponUserUsage.repository.js';

@@ -1,6 +1,6 @@
 import { CouponUserUsage } from '../../models/index.js';
 
-const createCouponUserusageRepository = (couponId, userId, session = null) => {
+const createCouponUserUsageRepository = (couponId, userId, session = null) => {
   return CouponUserUsage.create(
     [
       {
@@ -15,4 +15,4 @@ const createCouponUserusageRepository = (couponId, userId, session = null) => {
   );
 };
 
-export default createCouponUserusageRepository;
+export default createCouponUserUsageRepository;
