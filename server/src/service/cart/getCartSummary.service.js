@@ -1,9 +1,9 @@
 import { getCartByUserIdRepository } from '../../repositories/cart/index.js';
-import {} from '../../constants/index.js';
+import { HTTP_STATUS, MESSAGES } from '../../constants/index.js';
 import { ApiError } from '../../utils/index.js';
 
-const getCartSummaryService = async (userId) => {
-  const cart = await getCartByUserIdRepository(userId);
+const getCartSummaryService = async (userId, session = null) => {
+  const cart = await getCartByUserIdRepository(userId, session);
 
   if (!cart) {
     throw new ApiError(HTTP_STATUS.NOT_FOUND, MESSAGES.CART.NOT_FOUND);

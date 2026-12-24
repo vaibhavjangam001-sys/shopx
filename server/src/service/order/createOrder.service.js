@@ -1,4 +1,6 @@
 import mongoose from 'mongoose';
+import crypto from 'crypto';
+
 import { ApiError } from '../../utils/index.js';
 import { HTTP_STATUS, MESSAGES } from '../../constants/index.js';
 import {
@@ -9,7 +11,10 @@ import { getProductVariantByIdRepository } from '../../repositories/productVaria
 import { createStockReservationService } from '../stockReservation/index.js';
 import { getAddressByIdRepository } from '../../repositories/address/index.js';
 import { createOrderRepository } from '../../repositories/order/index.js';
-import crypto from 'crypto';
+import {
+  redeemCouponService,
+  validateCouponService,
+} from '../../service/coupon/index.js';
 
 const createOrderService = async (userId, orderData) => {
   const session = await mongoose.startSession();
@@ -86,8 +91,23 @@ const createOrderService = async (userId, orderData) => {
         });
       }
 
+      let couponDetails = null;
+
+      if (orderData.couponCode) {
+        couponDetails = await validateCouponService(
+          orderData.couponCode,
+          userId,
+          session
+        );
+      }
+
       const shippingCharge = subTotal >= 1000 ? 0 : 50;
-      const totalAmount = subTotal + shippingCharge;
+
+      const discountAmount = couponDetails ? couponDetails.discountAmount : 0;
+
+      const totalAmount = Number(
+        (subTotal + shippingCharge - discountAmount).toFixed(2)
+      );
 
       const orderNumber = `ORD-${crypto.randomBytes(6).toString('hex').toUpperCase()}`;
 
@@ -112,7 +132,9 @@ const createOrderService = async (userId, orderData) => {
 
         subtotal: subTotal,
         shippingFee: shippingCharge,
-        discount: 0,
+        discount: discountAmount,
+        coupon: couponDetails ? couponDetails.couponId : null,
+        couponCode: couponDetails ? couponDetails.couponCode : null,
         totalAmount,
       };
 
@@ -122,6 +144,15 @@ const createOrderService = async (userId, orderData) => {
         throw new ApiError(
           HTTP_STATUS.INTERNAL_SERVER_ERROR,
           MESSAGES.ORDER.CREATE_FAILED
+        );
+      }
+
+      if (couponDetails) {
+        await redeemCouponService(
+          couponDetails.couponId,
+          userId,
+          couponDetails.perUserLimit,
+          session
         );
       }
 

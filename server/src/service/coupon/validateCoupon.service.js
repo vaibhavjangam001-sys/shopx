@@ -6,8 +6,8 @@ import {
 } from '../../repositories/coupon/index.js';
 import { getCartSummaryService } from '../../service/cart/index.js';
 
-const validateCouponService = async (userId, couponCode) => {
-  const coupon = await getCouponByCodeRepository(couponCode);
+const validateCouponService = async (couponCode, userId, session = null) => {
+  const coupon = await getCouponByCodeRepository(couponCode, session);
 
   if (!coupon) {
     throw new ApiError(HTTP_STATUS.NOT_FOUND, MESSAGES.COUPON.NOT_FOUND);
@@ -27,7 +27,7 @@ const validateCouponService = async (userId, couponCode) => {
     throw new ApiError(HTTP_STATUS.BAD_REQUEST, MESSAGES.COUPON.EXPIRED);
   }
 
-  const cartSummary = await getCartSummaryService(userId);
+  const cartSummary = await getCartSummaryService(userId, session);
 
   if (cartSummary.subTotal < coupon.minOrderAmount) {
     throw new ApiError(
@@ -44,8 +44,9 @@ const validateCouponService = async (userId, couponCode) => {
   }
 
   const couponUserUsage = await getCouponUserUsageRepository(
+    coupon._id,
     userId,
-    couponCode
+    session
   );
 
   if (couponUserUsage && couponUserUsage.usedCount >= coupon.perUserLimit) {
@@ -74,7 +75,9 @@ const validateCouponService = async (userId, couponCode) => {
   );
 
   return {
+    couponId: coupon._id,
     couponCode: coupon.code,
+    perUserLimit: coupon.perUserLimit,
     discountType: coupon.discountType,
     discountValue: coupon.discountValue,
     subTotal: cartSummary.subTotal,

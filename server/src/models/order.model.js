@@ -153,6 +153,19 @@ const orderSchema = new mongoose.Schema(
       default: 0,
     },
 
+    coupon: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Coupon',
+      default: null,
+    },
+
+    couponCode: {
+      type: String,
+      trim: true,
+      uppercase: true,
+      default: null,
+    },
+
     totalAmount: {
       type: Number,
       required: true,
