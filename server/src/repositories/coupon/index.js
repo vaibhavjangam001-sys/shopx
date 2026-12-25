@@ -8,3 +8,7 @@ export { default as getCouponUserUsageRepository } from './getCouponUserUsage.re
 export { default as createCouponUserUsageRepository } from './createCouponUserUsage.repository.js';
 export { default as incrementCouponUsageRepository } from './incrementCouponUsage.repository.js';
 export { default as incrementCouponUserUsageRepository } from './incrementCouponUserUsage.repository.js';
+export { default as createUserCouponRepository } from './createUserCoupon.repository.js';
+export { default as getUserCouponRepository } from './getUserCoupon.repository.js';
+export { default as getUserCouponsRepository } from './getUserCoupons.repository.js';
+export { default as updateUserCouponRepository } from './updateUserCoupon.repository.js';
