@@ -12,3 +12,5 @@ export { default as createUserCouponRepository } from './createUserCoupon.reposi
 export { default as getUserCouponRepository } from './getUserCoupon.repository.js';
 export { default as getUserCouponsRepository } from './getUserCoupons.repository.js';
 export { default as updateUserCouponRepository } from './updateUserCoupon.repository.js';
+export { default as getUserCouponByIdRepository } from './getUserCouponById.repository.js';
+export { default as checkUserCouponAssignmentRepository } from '../../repositories/coupon/checkUserCouponAssignment.repository.js';

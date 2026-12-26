@@ -3,6 +3,7 @@ import { HTTP_STATUS, MESSAGES } from '../../constants/index.js';
 import {
   getCouponByCodeRepository,
   getCouponUserUsageRepository,
+  checkUserCouponAssignmentRepository,
 } from '../../repositories/coupon/index.js';
 import { getCartSummaryService } from '../../service/cart/index.js';
 
@@ -11,6 +12,21 @@ const validateCouponService = async (couponCode, userId, session = null) => {
 
   if (!coupon) {
     throw new ApiError(HTTP_STATUS.NOT_FOUND, MESSAGES.COUPON.NOT_FOUND);
+  }
+
+  if (coupon.isAssignedOnly) {
+    const isAssigned = await checkUserCouponAssignmentRepository(
+      coupon._id,
+      userId,
+      session
+    );
+
+    if (!isAssigned) {
+      throw new ApiError(
+        HTTP_STATUS.FORBIDDEN,
+        MESSAGES.COUPON.NOT_ASSIGNED_TO_USER
+      );
+    }
   }
 
   if (!coupon.isActive) {

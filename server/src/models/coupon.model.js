@@ -62,6 +62,11 @@ const couponSchema = new mongoose.Schema(
       min: 1,
     },
 
+    isAssignedOnly: {
+      type: Boolean,
+      default: false,
+    },
+
     isActive: {
       type: Boolean,
       default: true,

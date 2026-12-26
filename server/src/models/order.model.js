@@ -183,6 +183,16 @@ const orderSchema = new mongoose.Schema(
       default: null,
     },
 
+    expiresAt: {
+      type: Date,
+      default: null,
+    },
+
+    cancelledAt: {
+      type: Date,
+      default: null,
+    },
+
     status: {
       type: String,
       default: 'PENDING',
@@ -193,6 +203,8 @@ const orderSchema = new mongoose.Schema(
     timestamps: true,
   }
 );
+
+orderSchema.index({ status: 1, expiresAt: 1 });
 
 const Order = mongoose.model('Order', orderSchema);
 export default Order;

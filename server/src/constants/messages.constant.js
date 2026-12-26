@@ -34,6 +34,11 @@ const MESSAGES = Object.freeze({
     USAGE_LIMIT_REACHED: 'Coupon usage limit has been reached.',
     USER_USAGE_LIMIT_REACHED:
       'You have reached the maximum usage limit for this coupon.',
+    ALREADY_ASSIGNED: 'Coupon already assigned to this user.',
+    ASSIGNED_SUCCESSFULLY: 'Coupon assigned successfully.',
+    REVOKE_FAILED: 'Failed to revoke coupon.',
+    REVOKED: 'Coupon revoked successfully.',
+    NOT_ASSIGNED_TO_USER: 'This coupon is not assigned to you.',
   },
 
   PRODUCT: {

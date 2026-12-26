@@ -6,6 +6,8 @@ import {
   updateCouponController,
   deleteCouponController,
   validateCouponController,
+  assignCouponController,
+  getUserCouponsController,
 } from '../../controllers/coupon/index.js';
 import {
   authenticationMiddleware,
@@ -19,17 +21,47 @@ import {
   updateCouponValidator,
   deleteCouponValidator,
   validateCouponValidator,
+  assignCouponValidator,
+  revokeUserCouponValidator,
 } from '../../validators/coupon/index.js';
 import { ROLES } from '../../constants/index.js';
+import revokeUserCouponController from '../../controllers/coupon/revokeUserCoupon.controller.js';
 
 const couponRouter = Router();
 
+// assign coupon to user
+couponRouter.post(
+  '/assign',
+  authenticationMiddleware,
+  authorizeMiddleware(ROLES.ADMIN),
+  assignCouponValidator,
+  validationMiddleware,
+  assignCouponController
+);
+
+// validate coupon
 couponRouter.post(
   '/validate',
   authenticationMiddleware,
   validateCouponValidator,
   validationMiddleware,
   validateCouponController
+);
+
+couponRouter.patch(
+  '/assignments/revoke/:userCouponId',
+  authenticationMiddleware,
+  authorizeMiddleware(ROLES.ADMIN),
+  revokeUserCouponValidator,
+  validationMiddleware,
+  revokeUserCouponController
+);
+
+//get all my coupons
+couponRouter.get(
+  '/my-coupons',
+  authenticationMiddleware,
+  getUserCouponsController
 );
 
 // Get all coupons

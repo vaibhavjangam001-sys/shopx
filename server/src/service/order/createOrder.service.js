@@ -136,6 +136,7 @@ const createOrderService = async (userId, orderData) => {
         coupon: couponDetails ? couponDetails.couponId : null,
         couponCode: couponDetails ? couponDetails.couponCode : null,
         totalAmount,
+        expiresAt: new Date(Date.now() + 15 * 60 * 1000),
       };
 
       createdOrder = await createOrderRepository(newOrderData, session);

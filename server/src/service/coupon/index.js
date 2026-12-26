@@ -5,3 +5,6 @@ export { default as updateCouponService } from './updateCoupon.service.js';
 export { default as deleteCouponService } from './deleteCoupon.service.js';
 export { default as validateCouponService } from './validateCoupon.service.js';
 export { default as redeemCouponService } from './redeemCoupon.service.js';
+export { default as assignCouponService } from './assignCoupon.service.js';
+export { default as getUserCouponsService } from './getUserCoupons.service.js';
+export { default as revokeUserCouponService } from './revokeUserCoupon.service.js';

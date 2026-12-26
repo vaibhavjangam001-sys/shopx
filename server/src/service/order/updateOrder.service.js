@@ -14,7 +14,7 @@ const updateOrderService = async (userId, orderId, updateData, userRole) => {
   try {
     session.startTransaction();
 
-    const order = await getOrderForUpdateRepository(orderId);
+    const order = await getOrderForUpdateRepository(orderId, session);
 
     if (!order) {
       throw new ApiError(HTTP_STATUS.NOT_FOUND, MESSAGES.ORDER.NOT_FOUND);
