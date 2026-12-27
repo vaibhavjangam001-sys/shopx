@@ -39,6 +39,8 @@ const MESSAGES = Object.freeze({
     REVOKE_FAILED: 'Failed to revoke coupon.',
     REVOKED: 'Coupon revoked successfully.',
     NOT_ASSIGNED_TO_USER: 'This coupon is not assigned to you.',
+    USAGE_ROLLBACK_FAILED: 'Coupon usage rollback failed.',
+    USER_USAGE_ROLLBACK_FAILED: 'User coupon usage rollback failed.',
   },
 
   PRODUCT: {

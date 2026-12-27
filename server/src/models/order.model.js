@@ -193,6 +193,11 @@ const orderSchema = new mongoose.Schema(
       default: null,
     },
 
+    couponUsageRolledBack: {
+      type: Boolean,
+      default: false,
+    },
+
     status: {
       type: String,
       default: 'PENDING',

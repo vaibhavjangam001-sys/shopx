@@ -30,9 +30,9 @@ const expireStockReservationService = async (session = null) => {
 
   const processedReservations = [];
 
-  for (const reservations of expiredReservation) {
+  for (const reservation of expiredReservation) {
     const updatedReservation = await expireStockReservationRepository(
-      reservations._id,
+      reservation._id,
       currentTime,
       session
     );
@@ -42,8 +42,8 @@ const expireStockReservationService = async (session = null) => {
     }
 
     const releasedVariant = await releaseProductVariantStockRepository(
-      reservations.productVariant,
-      reservations.quantity,
+      reservation.productVariant,
+      reservation.quantity,
       session
     );
 
