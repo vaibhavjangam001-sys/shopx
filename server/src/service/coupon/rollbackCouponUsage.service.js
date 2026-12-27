@@ -10,11 +10,7 @@ const rollbackcouponUsageService = async (couponId, userId, session = null) => {
     throw new ApiError(HTTP_STATUS.CONFLICT, MESSAGES.SERVER.EMPTY_SESSION);
   }
 
-  const updatedCoupon = await decrementCouponUsageRepository(
-    couponId,
-    userId,
-    session
-  );
+  const updatedCoupon = await decrementCouponUsageRepository(couponId, session);
 
   if (!updatedCoupon) {
     throw new ApiError(
