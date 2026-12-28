@@ -8,4 +8,4 @@ export { default as redeemCouponService } from './redeemCoupon.service.js';
 export { default as assignCouponService } from './assignCoupon.service.js';
 export { default as getUserCouponsService } from './getUserCoupons.service.js';
 export { default as revokeUserCouponService } from './revokeUserCoupon.service.js';
-export { default as rollbackcouponUsageService } from './rollbackCouponUsage.service.js';
+export { default as rollbackCouponUsageService } from './rollbackCouponUsage.service.js';

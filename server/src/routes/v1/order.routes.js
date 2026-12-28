@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import {
+  cancelOrderController,
   createOrderController,
   deleteOrderController,
   getOrderByIdController,
@@ -12,6 +13,7 @@ import {
   getOrderByIdValidator,
   updateOrderValidator,
   orderQueryValidator,
+  cancelOrderValidator,
 } from '../../validators/order/index.js';
 import {
   authenticationMiddleware,
@@ -46,6 +48,14 @@ orderRouter.post(
   createOrderValidator,
   validationMiddleware,
   createOrderController
+);
+
+orderRouter.patch(
+  '/:orderId/cancel',
+  authenticationMiddleware,
+  cancelOrderValidator,
+  validationMiddleware,
+  cancelOrderController
 );
 
 // update order :-

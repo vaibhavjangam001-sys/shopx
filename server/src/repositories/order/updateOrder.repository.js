@@ -1,11 +1,19 @@
 import { Order } from '../../models/index.js';
 
-const updateOrderRepository = async (orderId, updateOrderData, session) => {
+const updateOrderRepository = async (
+  orderId,
+  updateOrderData,
+  session = null,
+  expectedStatus = null
+) => {
   const filter = {
     _id: orderId,
+    isDeleted: false,
   };
 
-  if (updateOrderData.status === 'CONFIRMED') {
+  if (expectedStatus) {
+    filter.status = expectedStatus;
+  } else if (updateOrderData.status === 'CONFIRMED') {
     filter.status = 'PENDING';
   }
 

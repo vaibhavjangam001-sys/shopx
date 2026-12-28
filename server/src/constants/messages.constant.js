@@ -151,6 +151,8 @@ const MESSAGES = Object.freeze({
     INVALID_DELETE_REQUEST: 'Order cannot be deleted in its current status.',
     INVALID_STATUS: 'Invalid order status transition.',
     INVALID_ORDER_AMOUNT: 'Invalid order amount.',
+    CANCEL_FAILED: 'Unable to cancel order.',
+    CANCEL_SUCCESS: 'Order cancelled successfully.',
   },
 
   PAYMENT: {

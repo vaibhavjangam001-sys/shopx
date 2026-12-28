@@ -5,7 +5,7 @@ import {
   decrementCouponUserUsageRepository,
 } from '../../repositories/coupon/index.js';
 
-const rollbackcouponUsageService = async (couponId, userId, session = null) => {
+const rollbackCouponUsageService = async (couponId, userId, session = null) => {
   if (!session) {
     throw new ApiError(HTTP_STATUS.CONFLICT, MESSAGES.SERVER.EMPTY_SESSION);
   }
@@ -40,4 +40,4 @@ const rollbackcouponUsageService = async (couponId, userId, session = null) => {
   };
 };
 
-export default rollbackcouponUsageService;
+export default rollbackCouponUsageService;

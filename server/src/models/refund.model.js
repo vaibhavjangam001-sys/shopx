@@ -69,6 +69,31 @@ const refundSchema = new mongoose.Schema(
       default: null,
     },
 
+    source: {
+      type: String,
+      enum: ['USER', 'ORDER_CANCELLED'],
+      default: 'USER',
+      required: true,
+    },
+
+    idempotencyKey: {
+      type: String,
+      unique: true,
+      sparse: true,
+    },
+
+    requestStatus: {
+      type: String,
+      enum: ['NOT_STARTED', 'PROCESSING', 'SUBMITTED', 'UNKNOWN'],
+      default: 'NOT_STARTED',
+      required: true,
+    },
+
+    requestStartedAt: {
+      type: Date,
+      default: null,
+    },
+
     processedAt: {
       type: Date,
       default: null,

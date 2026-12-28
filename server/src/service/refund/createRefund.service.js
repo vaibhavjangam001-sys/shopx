@@ -2,6 +2,7 @@ import { ApiError, createRazorpayRefund } from '../../utils/index.js';
 import { HTTP_STATUS, MESSAGES } from '../../constants/index.js';
 import {
   createRefundRepository,
+  getRefundByIdempotencyKeyRepository,
   updateRefundRepository,
 } from '../../repositories/refund/index.js';
 import { getPaymentByIdRepository } from '../../repositories/payment/index.js';
@@ -10,8 +11,17 @@ const createRefundService = async (
   userId,
   paymentId,
   amount,
-  reason = null
+  reason = null,
+  source = 'USER',
+  idempotencyKey = null
 ) => {
+  if (!['USER', 'ORDER_CANCELLED'].includes(source)) {
+    throw new ApiError(HTTP_STATUS.BAD_REQUEST, MESSAGES.REFUND.FAILED_REFUND);
+  }
+
+  if (source === 'ORDER_CANCELLED' && !idempotencyKey) {
+    throw new ApiError(HTTP_STATUS.BAD_REQUEST, MESSAGES.REFUND.FAILED_REFUND);
+  }
   const payment = await getPaymentByIdRepository(paymentId);
 
   if (!payment) {
@@ -25,6 +35,22 @@ const createRefundService = async (
     );
   }
 
+  if (source === 'ORDER_CANCELLED') {
+    const existingRefund =
+      await getRefundByIdempotencyKeyRepository(idempotencyKey);
+
+    if (existingRefund) {
+      if (
+        existingRefund.payment.toString() !== payment._id.toString() ||
+        existingRefund.source !== 'ORDER_CANCELLED' ||
+        existingRefund.order.toString() !== payment.order._id.toString()
+      ) {
+        throw new ApiError(HTTP_STATUS.CONFLICT, MESSAGES.REFUND.FAILED_REFUND);
+      }
+
+      return existingRefund;
+    }
+  }
   if (!Number.isFinite(amount) || amount <= 0) {
     throw new ApiError(HTTP_STATUS.BAD_REQUEST, MESSAGES.REFUND.INVALID_AMOUNT);
   }
@@ -38,7 +64,7 @@ const createRefundService = async (
     );
   }
 
-  if (!['SUCCESS', 'PARTIALLY_REFUNDED'].includes(payment.status)) {
+  if (payment.status !== 'SUCCESS') {
     throw new ApiError(
       HTTP_STATUS.BAD_REQUEST,
       MESSAGES.REFUND.PAYMENT_NOT_SUCCESSFUL
@@ -49,16 +75,33 @@ const createRefundService = async (
     throw new ApiError(HTTP_STATUS.BAD_REQUEST, MESSAGES.PAYMENT.NOT_FOUND);
   }
 
-  const refund = await createRefundRepository({
-    payment: payment._id,
-    order: payment.order._id,
-    user: userId,
-    provider: payment.provider,
-    amount,
-    currency: payment.currency,
-    status: 'PENDING',
-    reason,
-  });
+  let refund;
+
+  try {
+    refund = await createRefundRepository({
+      payment: payment._id,
+      order: payment.order._id,
+      user: userId,
+      provider: payment.provider,
+      amount,
+      currency: payment.currency,
+      status: 'PENDING',
+      reason,
+      source,
+      ...(idempotencyKey && { idempotencyKey }),
+    });
+  } catch (error) {
+    if (error.code === 11000 && idempotencyKey) {
+      const existingRefund =
+        await getRefundByIdempotencyKeyRepository(idempotencyKey);
+
+      if (existingRefund) {
+        return existingRefund;
+      }
+    }
+
+    throw error;
+  }
 
   if (!refund) {
     throw new ApiError(
