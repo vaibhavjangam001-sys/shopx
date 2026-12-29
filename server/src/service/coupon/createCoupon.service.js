@@ -13,6 +13,7 @@ const createCouponService = async (couponData) => {
     expiryDate,
     usageLimit,
     perUserLimit,
+    isAssignedOnly,
   } = couponData;
 
   if (discountType === 'PERCENTAGE' && discountValue > 100) {
@@ -57,6 +58,7 @@ const createCouponService = async (couponData) => {
     expiryDate,
     usageLimit: usageLimit ?? null,
     perUserLimit: perUserLimit ?? 1,
+    isAssignedOnly: isAssignedOnly ?? false,
   };
 
   return await createCouponRepository(newCouponData);

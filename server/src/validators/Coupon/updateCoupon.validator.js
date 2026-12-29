@@ -56,6 +56,12 @@ const updateCouponValidator = [
     .optional()
     .isBoolean()
     .withMessage('isActive must be true or false'),
+
+  body('isAssignedOnly')
+    .optional()
+    .isBoolean()
+    .withMessage('isAssignedOnly must be true or false.')
+    .toBoolean(),
 ];
 
 export default updateCouponValidator;

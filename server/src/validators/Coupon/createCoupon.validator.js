@@ -65,6 +65,12 @@ const createCouponValidator = [
     .optional()
     .isInt({ min: 1 })
     .withMessage('Per-user limit must be at least 1.'),
+
+  body('isAssignedOnly')
+    .optional()
+    .isBoolean()
+    .withMessage('isAssignedOnly must be true or false.')
+    .toBoolean(),
 ];
 
 export default createCouponValidator;
