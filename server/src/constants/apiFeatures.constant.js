@@ -65,6 +65,7 @@ const API_FEATURES = Object.freeze({
     'usageLimit',
     'perUserLimit',
     'isActive',
+    'isAssignedOnly',
   ],
 });
 
