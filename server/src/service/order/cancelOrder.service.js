@@ -1,13 +1,10 @@
 import mongoose from 'mongoose';
 import { ApiError } from '../../utils/index.js';
 import { HTTP_STATUS, MESSAGES } from '../../constants/index.js';
-import {
-  getOrderForUpdateRepository,
-  updateOrderRepository,
-} from '../../repositories/order/index.js';
-import { releaseOrderStockReservationsService } from '../../service/stockReservation/index.js';
-import { restoreCartItemRepository } from '../../repositories/cart/index.js';
-import { rollbackCouponUsageService } from '../../service/coupon/index.js';
+
+import { getOrderForUpdateRepository } from '../../repositories/order/index.js';
+
+import cancelOrderWithinTransactionService from './cancelOrderWithinTransaction.service.js';
 
 const cancelOrderService = async (userId, orderId) => {
   const session = await mongoose.startSession();
@@ -27,34 +24,10 @@ const cancelOrderService = async (userId, orderId) => {
       throw new ApiError(HTTP_STATUS.FORBIDDEN, MESSAGES.AUTH.FORBIDDEN);
     }
 
-    if (order.status !== 'PENDING') {
-      throw new ApiError(HTTP_STATUS.BAD_REQUEST, MESSAGES.ORDER.UPDATE_FAILED);
-    }
-
-    await releaseOrderStockReservationsService(orderId, session);
-    await restoreCartItemRepository(order.user, order.items, session);
-
-    if (order.coupon && !order.couponUsageRolledBack) {
-      await rollbackCouponUsageService(order.coupon, order.user, session);
-    }
-
-    const updatedOrder = await updateOrderRepository(
-      orderId,
-      {
-        status: 'CANCELLED',
-        cancelledAt: new Date(),
-        couponUsageRolledBack: Boolean(order.coupon),
-      },
-      session,
-      'PENDING'
+    const updatedOrder = await cancelOrderWithinTransactionService(
+      order,
+      session
     );
-
-    if (!updatedOrder) {
-      throw new ApiError(
-        HTTP_STATUS.INTERNAL_SERVER_ERROR,
-        MESSAGES.ORDER.CANCEL_FAILED
-      );
-    }
 
     await session.commitTransaction();
 
@@ -63,6 +36,7 @@ const cancelOrderService = async (userId, orderId) => {
     if (session.inTransaction()) {
       await session.abortTransaction();
     }
+
     throw error;
   } finally {
     await session.endSession();

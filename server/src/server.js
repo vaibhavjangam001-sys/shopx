@@ -1,12 +1,16 @@
 import app from './app.js';
 import { connectDB, env } from './config/index.js';
-import { startStockReservationExpiryJob } from './jobs/index.js';
+import {
+  startOrderExpiryJob,
+  startStockReservationExpiryJob,
+} from './jobs/index.js';
 
 const startServer = async () => {
   try {
     await connectDB();
 
     startStockReservationExpiryJob();
+    startOrderExpiryJob();
 
     const PORT = env.PORT || 8000;
 

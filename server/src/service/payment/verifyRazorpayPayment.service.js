@@ -10,6 +10,10 @@ import {
   updatePaymentRepository,
 } from '../../repositories/payment/index.js';
 import {
+  getPaymentAttemptByProviderOrderIdRepository,
+  updatePaymentAttemptRepository,
+} from '../../repositories/paymentAttempt/index.js';
+import {
   getOrderByIdRepository,
   updateOrderRepository,
 } from '../../repositories/order/index.js';
@@ -46,6 +50,42 @@ const verifyRazorpayPaymentService = async ({
 
         if (!order) {
           throw new ApiError(HTTP_STATUS.NOT_FOUND, MESSAGES.ORDER.NOT_FOUND);
+        }
+
+        const paymentAttempt =
+          await getPaymentAttemptByProviderOrderIdRepository(
+            razorpay_order_id,
+            session
+          );
+
+        if (!paymentAttempt) {
+          throw new ApiError(HTTP_STATUS.NOT_FOUND, MESSAGES.PAYMENT.NOT_FOUND);
+        }
+
+        if (
+          paymentAttempt.status === 'SUCCESS' &&
+          paymentAttempt.providerPaymentId !== razorpay_payment_id
+        ) {
+          throw new ApiError(
+            HTTP_STATUS.CONFLICT,
+            MESSAGES.PAYMENT.ALREADY_COMPLETED
+          );
+        }
+
+        const updatedPaymentAttempt = await updatePaymentAttemptRepository({
+          providerOrderId: razorpay_order_id,
+          providerPaymentId: razorpay_payment_id,
+          status: 'SUCCESS',
+          failureReason: null,
+          paidAt: payment.paidAt,
+          session,
+        });
+
+        if (!updatedPaymentAttempt) {
+          throw new ApiError(
+            HTTP_STATUS.CONFLICT,
+            MESSAGES.PAYMENT.UPDATE_FAILED
+          );
         }
 
         if (order.status === 'PENDING') {
@@ -125,6 +165,41 @@ const verifyRazorpayPaymentService = async ({
       });
 
       if (!updatedPayment) {
+        throw new ApiError(
+          HTTP_STATUS.CONFLICT,
+          MESSAGES.PAYMENT.UPDATE_FAILED
+        );
+      }
+
+      const paymentAttempt = await getPaymentAttemptByProviderOrderIdRepository(
+        razorpay_order_id,
+        session
+      );
+
+      if (!paymentAttempt) {
+        throw new ApiError(HTTP_STATUS.NOT_FOUND, MESSAGES.PAYMENT.NOT_FOUND);
+      }
+
+      if (
+        paymentAttempt.status === 'SUCCESS' &&
+        paymentAttempt.providerPaymentId !== razorpay_payment_id
+      ) {
+        throw new ApiError(
+          HTTP_STATUS.CONFLICT,
+          MESSAGES.PAYMENT.ALREADY_COMPLETED
+        );
+      }
+
+      const updatedPaymentAttempt = await updatePaymentAttemptRepository({
+        providerOrderId: razorpay_order_id,
+        providerPaymentId: razorpay_payment_id,
+        status: 'SUCCESS',
+        failureReason: null,
+        paidAt: updatedPayment.paidAt,
+        session,
+      });
+
+      if (!updatedPaymentAttempt) {
         throw new ApiError(
           HTTP_STATUS.CONFLICT,
           MESSAGES.PAYMENT.UPDATE_FAILED

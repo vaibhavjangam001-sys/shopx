@@ -65,8 +65,34 @@ const handleRazorpayWebhookService = async (webhookEvent) => {
       );
     }
 
-    // Successful payment must never become FAILED.
     if (payment.status === 'SUCCESS') {
+      if (
+        paymentAttempt.status === 'SUCCESS' &&
+        paymentAttempt.providerPaymentId !== payment.providerPaymentId
+      ) {
+        throw new ApiError(
+          HTTP_STATUS.CONFLICT,
+          MESSAGES.PAYMENT.ALREADY_COMPLETED
+        );
+      }
+
+      if (paymentAttempt.status !== 'SUCCESS') {
+        const updatedAttempt = await updatePaymentAttemptRepository({
+          providerOrderId: razorpayPayment.order_id,
+          providerPaymentId: payment.providerPaymentId,
+          status: 'SUCCESS',
+          failureReason: null,
+          paidAt: payment.paidAt,
+        });
+
+        if (!updatedAttempt) {
+          throw new ApiError(
+            HTTP_STATUS.CONFLICT,
+            MESSAGES.PAYMENT.UPDATE_FAILED
+          );
+        }
+      }
+
       return {
         processed: true,
         ignored: true,
@@ -228,36 +254,6 @@ const handleRazorpayWebhookService = async (webhookEvent) => {
     );
   }
 
-  if (paymentAttempt.status === 'SUCCESS') {
-    if (paymentAttempt.providerPaymentId !== razorpayPayment.id) {
-      throw new ApiError(
-        HTTP_STATUS.CONFLICT,
-        MESSAGES.PAYMENT.ALREADY_COMPLETED
-      );
-    }
-
-    return {
-      processed: true,
-      duplicate: true,
-      reason: 'ATTEMPT_ALREADY_SUCCESSFUL',
-    };
-  }
-
-  if (payment.status === 'SUCCESS') {
-    if (payment.providerPaymentId !== razorpayPayment.id) {
-      throw new ApiError(
-        HTTP_STATUS.CONFLICT,
-        MESSAGES.PAYMENT.ALREADY_COMPLETED
-      );
-    }
-
-    return {
-      processed: true,
-      duplicate: true,
-      reason: 'PAYMENT_ALREADY_SUCCESSFUL',
-    };
-  }
-
   let duplicate = false;
   const session = await mongoose.startSession();
 
@@ -274,50 +270,69 @@ const handleRazorpayWebhookService = async (webhookEvent) => {
         throw new ApiError(HTTP_STATUS.NOT_FOUND, MESSAGES.PAYMENT.NOT_FOUND);
       }
 
-      if (currentAttempt.status === 'SUCCESS') {
-        if (currentAttempt.providerPaymentId !== razorpayPayment.id) {
+      if (
+        currentAttempt.status === 'SUCCESS' &&
+        currentAttempt.providerPaymentId !== razorpayPayment.id
+      ) {
+        throw new ApiError(
+          HTTP_STATUS.CONFLICT,
+          MESSAGES.PAYMENT.ALREADY_COMPLETED
+        );
+      }
+
+      const currentPayment = await getPaymentByIdRepository(
+        payment._id,
+        session
+      );
+
+      if (!currentPayment) {
+        throw new ApiError(HTTP_STATUS.NOT_FOUND, MESSAGES.PAYMENT.NOT_FOUND);
+      }
+
+      let paidAt = currentPayment.paidAt;
+
+      if (currentPayment.status === 'SUCCESS') {
+        if (currentPayment.providerPaymentId !== razorpayPayment.id) {
           throw new ApiError(
             HTTP_STATUS.CONFLICT,
             MESSAGES.PAYMENT.ALREADY_COMPLETED
           );
         }
+      } else {
+        const updatedPayment = await updatePaymentRepository({
+          paymentId: payment._id,
+          providerPaymentId: razorpayPayment.id,
+          session,
+        });
 
-        duplicate = true;
-        return;
+        if (!updatedPayment) {
+          throw new ApiError(
+            HTTP_STATUS.CONFLICT,
+            MESSAGES.PAYMENT.UPDATE_FAILED
+          );
+        }
+
+        paidAt = updatedPayment.paidAt;
       }
 
-      const paidAt = new Date();
+      if (currentAttempt.status !== 'SUCCESS') {
+        const updatedAttempt = await updatePaymentAttemptRepository({
+          providerOrderId: razorpayPayment.order_id,
+          providerPaymentId: razorpayPayment.id,
+          status: 'SUCCESS',
+          failureReason: null,
+          paidAt,
+          session,
+        });
 
-      const updatedAttempt = await updatePaymentAttemptRepository({
-        providerOrderId: razorpayPayment.order_id,
-        providerPaymentId: razorpayPayment.id,
-        status: 'SUCCESS',
-        failureReason: null,
-        paidAt,
-        session,
-      });
-
-      if (!updatedAttempt) {
-        throw new ApiError(
-          HTTP_STATUS.CONFLICT,
-          MESSAGES.PAYMENT.UPDATE_FAILED
-        );
+        if (!updatedAttempt) {
+          throw new ApiError(
+            HTTP_STATUS.CONFLICT,
+            MESSAGES.PAYMENT.UPDATE_FAILED
+          );
+        }
       }
 
-      const updatedPayment = await updatePaymentRepository({
-        paymentId: payment._id,
-        providerPaymentId: razorpayPayment.id,
-        session,
-      });
-
-      if (!updatedPayment) {
-        throw new ApiError(
-          HTTP_STATUS.CONFLICT,
-          MESSAGES.PAYMENT.UPDATE_FAILED
-        );
-      }
-
-      // 5. Find Order.
       const order = await getOrderByIdRepository(
         payment.user._id,
         payment.order._id,
@@ -328,11 +343,8 @@ const handleRazorpayWebhookService = async (webhookEvent) => {
         throw new ApiError(HTTP_STATUS.NOT_FOUND, MESSAGES.ORDER.NOT_FOUND);
       }
 
-      if (order.status !== 'PENDING') {
-        throw new ApiError(
-          HTTP_STATUS.BAD_REQUEST,
-          MESSAGES.ORDER.INVALID_ORDER_DETAILS
-        );
+      if (!['PENDING', 'CONFIRMED'].includes(order.status)) {
+        throw new ApiError(HTTP_STATUS.CONFLICT, MESSAGES.ORDER.UPDATE_FAILED);
       }
 
       const reservations = await getStockReservationsByOrderIdRepository(
@@ -351,18 +363,21 @@ const handleRazorpayWebhookService = async (webhookEvent) => {
         await confirmStockReservationService(reservation._id, session);
       }
 
-      // 6. Confirm Order.
-      const updatedOrder = await updateOrderRepository(
-        payment.order._id,
-        { status: 'CONFIRMED' },
-        session
-      );
-
-      if (!updatedOrder) {
-        throw new ApiError(
-          HTTP_STATUS.INTERNAL_SERVER_ERROR,
-          MESSAGES.ORDER.UPDATE_FAILED
+      if (order.status === 'PENDING') {
+        const updatedOrder = await updateOrderRepository(
+          payment.order._id,
+          { status: 'CONFIRMED' },
+          session
         );
+
+        if (!updatedOrder) {
+          throw new ApiError(
+            HTTP_STATUS.INTERNAL_SERVER_ERROR,
+            MESSAGES.ORDER.UPDATE_FAILED
+          );
+        }
+      } else {
+        duplicate = true;
       }
     });
   } finally {

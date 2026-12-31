@@ -12,9 +12,7 @@ const updateRefundRequestStatusRepository = async (
       requestStatus: expectedStatus,
     },
     {
-      $set: {
-        updateData,
-      },
+      $set: updateData,
     },
     {
       returnDocument: 'after',

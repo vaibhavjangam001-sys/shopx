@@ -3,7 +3,8 @@ import { HTTP_STATUS, MESSAGES } from '../../constants/index.js';
 import {
   createRefundRepository,
   getRefundByIdempotencyKeyRepository,
-  updateRefundRepository,
+  claimRefundRequestRepository,
+  updateRefundRequestStatusRepository,
 } from '../../repositories/refund/index.js';
 import { getPaymentByIdRepository } from '../../repositories/payment/index.js';
 
@@ -22,6 +23,7 @@ const createRefundService = async (
   if (source === 'ORDER_CANCELLED' && !idempotencyKey) {
     throw new ApiError(HTTP_STATUS.BAD_REQUEST, MESSAGES.REFUND.FAILED_REFUND);
   }
+
   const payment = await getPaymentByIdRepository(paymentId);
 
   if (!payment) {
@@ -35,33 +37,8 @@ const createRefundService = async (
     );
   }
 
-  if (source === 'ORDER_CANCELLED') {
-    const existingRefund =
-      await getRefundByIdempotencyKeyRepository(idempotencyKey);
-
-    if (existingRefund) {
-      if (
-        existingRefund.payment.toString() !== payment._id.toString() ||
-        existingRefund.source !== 'ORDER_CANCELLED' ||
-        existingRefund.order.toString() !== payment.order._id.toString()
-      ) {
-        throw new ApiError(HTTP_STATUS.CONFLICT, MESSAGES.REFUND.FAILED_REFUND);
-      }
-
-      return existingRefund;
-    }
-  }
   if (!Number.isFinite(amount) || amount <= 0) {
     throw new ApiError(HTTP_STATUS.BAD_REQUEST, MESSAGES.REFUND.INVALID_AMOUNT);
-  }
-
-  const remainingAmount = payment.amount - payment.refundedAmount;
-
-  if (amount > remainingAmount) {
-    throw new ApiError(
-      HTTP_STATUS.BAD_REQUEST,
-      MESSAGES.REFUND.AMOUNT_EXCEEDS_REMAINING
-    );
   }
 
   if (payment.status !== 'SUCCESS') {
@@ -75,32 +52,57 @@ const createRefundService = async (
     throw new ApiError(HTTP_STATUS.BAD_REQUEST, MESSAGES.PAYMENT.NOT_FOUND);
   }
 
-  let refund;
+  const remainingAmount = payment.amount - payment.refundedAmount;
 
-  try {
-    refund = await createRefundRepository({
-      payment: payment._id,
-      order: payment.order._id,
-      user: userId,
-      provider: payment.provider,
-      amount,
-      currency: payment.currency,
-      status: 'PENDING',
-      reason,
-      source,
-      ...(idempotencyKey && { idempotencyKey }),
-    });
-  } catch (error) {
-    if (error.code === 11000 && idempotencyKey) {
-      const existingRefund =
-        await getRefundByIdempotencyKeyRepository(idempotencyKey);
+  if (amount > remainingAmount) {
+    throw new ApiError(
+      HTTP_STATUS.BAD_REQUEST,
+      MESSAGES.REFUND.AMOUNT_EXCEEDS_REMAINING
+    );
+  }
 
-      if (existingRefund) {
-        return existingRefund;
+  let refund = null;
+
+  if (source === 'ORDER_CANCELLED') {
+    refund = await getRefundByIdempotencyKeyRepository(idempotencyKey);
+
+    if (refund) {
+      if (
+        refund.payment.toString() !== payment._id.toString() ||
+        refund.source !== 'ORDER_CANCELLED' ||
+        refund.order.toString() !== payment.order._id.toString() ||
+        refund.amount !== amount
+      ) {
+        throw new ApiError(HTTP_STATUS.CONFLICT, MESSAGES.REFUND.FAILED_REFUND);
       }
     }
+  }
 
-    throw error;
+  if (!refund) {
+    try {
+      refund = await createRefundRepository({
+        payment: payment._id,
+        order: payment.order._id,
+        user: userId,
+        provider: payment.provider,
+        amount,
+        currency: payment.currency,
+        status: 'PENDING',
+        reason,
+        source,
+        ...(idempotencyKey && { idempotencyKey }),
+      });
+    } catch (error) {
+      if (error.code === 11000 && idempotencyKey) {
+        refund = await getRefundByIdempotencyKeyRepository(idempotencyKey);
+
+        if (!refund) {
+          throw error;
+        }
+      } else {
+        throw error;
+      }
+    }
   }
 
   if (!refund) {
@@ -110,28 +112,51 @@ const createRefundService = async (
     );
   }
 
-  const amountInPaise = Math.round(amount * 100);
+  const claimedRefund = await claimRefundRequestRepository(refund._id);
 
-  const razorpayRefund = await createRazorpayRefund({
-    paymentId: payment.providerPaymentId,
-    amountInPaise,
-    receipt: refund._id.toString(),
-    notes: {
-      shopxRefundId: refund._id.toString(),
-      shopxPaymentId: payment._id.toString(),
-    },
-  });
+  if (!claimedRefund) {
+    return refund;
+  }
+
+  let razorpayRefund;
+
+  try {
+    razorpayRefund = await createRazorpayRefund({
+      paymentId: payment.providerPaymentId,
+      amountInPaise: Math.round(amount * 100),
+      receipt: refund._id.toString(),
+      notes: {
+        shopxRefundId: refund._id.toString(),
+        shopxPaymentId: payment._id.toString(),
+      },
+    });
+  } catch (error) {
+    await updateRefundRequestStatusRepository(refund._id, 'PROCESSING', {
+      requestStatus: 'UNKNOWN',
+    });
+
+    throw error;
+  }
 
   if (!razorpayRefund?.id || !razorpayRefund?.status) {
+    await updateRefundRequestStatusRepository(refund._id, 'PROCESSING', {
+      requestStatus: 'UNKNOWN',
+    });
+
     throw new ApiError(
       HTTP_STATUS.INTERNAL_SERVER_ERROR,
       MESSAGES.SERVER.INTERNAL_ERROR
     );
   }
 
-  const updatedRefund = await updateRefundRepository(refund._id, {
-    providerRefundId: razorpayRefund.id,
-  });
+  const updatedRefund = await updateRefundRequestStatusRepository(
+    refund._id,
+    'PROCESSING',
+    {
+      requestStatus: 'SUBMITTED',
+      providerRefundId: razorpayRefund.id,
+    }
+  );
 
   if (!updatedRefund) {
     throw new ApiError(
