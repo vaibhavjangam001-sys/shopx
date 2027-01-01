@@ -15,6 +15,7 @@ import {
 import { HTTP_STATUS, MESSAGES } from '../../constants/index.js';
 import { getStockReservationsByOrderIdRepository } from '../../repositories/stockReservation/index.js';
 import { confirmStockReservationService } from '../../service/stockReservation/index.js';
+import { createRefundService } from '../../service/refund/index.js';
 
 const handleRazorpayWebhookService = async (webhookEvent) => {
   const { event, payload } = webhookEvent;
@@ -66,10 +67,7 @@ const handleRazorpayWebhookService = async (webhookEvent) => {
     }
 
     if (payment.status === 'SUCCESS') {
-      if (
-        paymentAttempt.status === 'SUCCESS' &&
-        paymentAttempt.providerPaymentId !== payment.providerPaymentId
-      ) {
+      if (payment.providerPaymentId !== razorpayPayment.id) {
         throw new ApiError(
           HTTP_STATUS.CONFLICT,
           MESSAGES.PAYMENT.ALREADY_COMPLETED
@@ -79,7 +77,7 @@ const handleRazorpayWebhookService = async (webhookEvent) => {
       if (paymentAttempt.status !== 'SUCCESS') {
         const updatedAttempt = await updatePaymentAttemptRepository({
           providerOrderId: razorpayPayment.order_id,
-          providerPaymentId: payment.providerPaymentId,
+          providerPaymentId: razorpayPayment.id,
           status: 'SUCCESS',
           failureReason: null,
           paidAt: payment.paidAt,
@@ -93,18 +91,40 @@ const handleRazorpayWebhookService = async (webhookEvent) => {
         }
       }
 
+      const order = await getOrderByIdRepository(
+        payment.user._id,
+        payment.order._id
+      );
+
+      if (!order) {
+        throw new ApiError(HTTP_STATUS.NOT_FOUND, MESSAGES.ORDER.NOT_FOUND);
+      }
+
+      if (order.status === 'CANCELLED') {
+        const remainingAmount = payment.amount - payment.refundedAmount;
+
+        if (remainingAmount > 0) {
+          await createRefundService(
+            payment.user._id,
+            payment._id,
+            remainingAmount,
+            'Late payment after order cancellation',
+            'ORDER_CANCELLED',
+            `late-payment-${payment._id}`
+          );
+        }
+
+        return {
+          processed: true,
+          latePayment: true,
+          refundInitiated: remainingAmount > 0,
+        };
+      }
+
       return {
         processed: true,
         ignored: true,
         reason: 'PAYMENT_ALREADY_SUCCESSFUL',
-      };
-    }
-
-    if (paymentAttempt.status === 'SUCCESS') {
-      return {
-        processed: true,
-        ignored: true,
-        reason: 'ATTEMPT_ALREADY_SUCCESSFUL',
       };
     }
 
@@ -255,11 +275,14 @@ const handleRazorpayWebhookService = async (webhookEvent) => {
   }
 
   let duplicate = false;
+  let latePayment = false;
+
   const session = await mongoose.startSession();
 
   try {
     await session.withTransaction(async () => {
       duplicate = false;
+      latePayment = false;
 
       const currentAttempt = await getPaymentAttemptByProviderOrderIdRepository(
         razorpayPayment.order_id,
@@ -343,6 +366,11 @@ const handleRazorpayWebhookService = async (webhookEvent) => {
         throw new ApiError(HTTP_STATUS.NOT_FOUND, MESSAGES.ORDER.NOT_FOUND);
       }
 
+      if (order.status === 'CANCELLED') {
+        latePayment = true;
+        return;
+      }
+
       if (!['PENDING', 'CONFIRMED'].includes(order.status)) {
         throw new ApiError(HTTP_STATUS.CONFLICT, MESSAGES.ORDER.UPDATE_FAILED);
       }
@@ -382,6 +410,27 @@ const handleRazorpayWebhookService = async (webhookEvent) => {
     });
   } finally {
     await session.endSession();
+  }
+
+  if (latePayment) {
+    const refundedAmount = payment.amount - payment.refundedAmount;
+
+    if (refundedAmount > 0) {
+      await createRefundService(
+        payment.user._id,
+        payment._id,
+        refundedAmount,
+        'Late payment after order cancellation',
+        'ORDER_CANCELLED',
+        `late-payment-${payment._id}`
+      );
+    }
+
+    return {
+      processed: true,
+      latePayment: true,
+      refundInitiated: refundedAmount > 0,
+    };
   }
 
   if (duplicate) {

@@ -8,6 +8,17 @@ import {
 } from '../../repositories/refund/index.js';
 import { getPaymentByIdRepository } from '../../repositories/payment/index.js';
 
+const validateExistingRefund = (refund, payment, source, amount) => {
+  if (
+    refund.payment.toString() !== payment._id.toString() ||
+    refund.source !== source ||
+    refund.order.toString() !== payment.order._id.toString() ||
+    refund.amount !== amount
+  ) {
+    throw new ApiError(HTTP_STATUS.CONFLICT, MESSAGES.REFUND.FAILED_REFUND);
+  }
+};
+
 const createRefundService = async (
   userId,
   paymentId,
@@ -52,33 +63,26 @@ const createRefundService = async (
     throw new ApiError(HTTP_STATUS.BAD_REQUEST, MESSAGES.PAYMENT.NOT_FOUND);
   }
 
-  const remainingAmount = payment.amount - payment.refundedAmount;
-
-  if (amount > remainingAmount) {
-    throw new ApiError(
-      HTTP_STATUS.BAD_REQUEST,
-      MESSAGES.REFUND.AMOUNT_EXCEEDS_REMAINING
-    );
-  }
-
   let refund = null;
 
   if (source === 'ORDER_CANCELLED') {
     refund = await getRefundByIdempotencyKeyRepository(idempotencyKey);
 
     if (refund) {
-      if (
-        refund.payment.toString() !== payment._id.toString() ||
-        refund.source !== 'ORDER_CANCELLED' ||
-        refund.order.toString() !== payment.order._id.toString() ||
-        refund.amount !== amount
-      ) {
-        throw new ApiError(HTTP_STATUS.CONFLICT, MESSAGES.REFUND.FAILED_REFUND);
-      }
+      validateExistingRefund(refund, payment, source, amount);
     }
   }
 
   if (!refund) {
+    const remainingAmount = payment.amount - payment.refundedAmount;
+
+    if (amount > remainingAmount) {
+      throw new ApiError(
+        HTTP_STATUS.BAD_REQUEST,
+        MESSAGES.REFUND.AMOUNT_EXCEEDS_REMAINING
+      );
+    }
+
     try {
       refund = await createRefundRepository({
         payment: payment._id,
@@ -99,6 +103,8 @@ const createRefundService = async (
         if (!refund) {
           throw error;
         }
+
+        validateExistingRefund(refund, payment, source, amount);
       } else {
         throw error;
       }

@@ -5,3 +5,4 @@ export { default as updatePendingRefundRepository } from './updatePendingRefund.
 export { default as getRefundByIdempotencyKeyRepository } from './getRefundByIdempotencyKey.repository.js';
 export { default as claimRefundRequestRepository } from './claimRefundRequest.repository.js';
 export { default as updateRefundRequestStatusRepository } from './updateRefundRequestStatus.repository.js';
+export { default as getRefundByIdRepository } from './getRefundById.repository.js';
