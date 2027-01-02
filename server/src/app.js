@@ -5,6 +5,7 @@ import cookieParser from 'cookie-parser';
 import {
   errorMiddleware,
   razorpayWebhookSignatureMiddleware,
+  globalRateLimiterMiddleware,
 } from './middlewares/index.js';
 import routes from './routes/index.js';
 import { handleRazorpayWebhookController } from './controllers/payment/index.js';
@@ -34,6 +35,9 @@ app.use(
     credentials: true,
   })
 );
+
+// Global Rate Limiter : -
+app.use(globalRateLimiterMiddleware);
 
 // Routers registration :-
 app.use('/api', routes);

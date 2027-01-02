@@ -5,3 +5,9 @@ export { default as authenticationMiddleware } from './authentication.middleware
 export { default as authorizeMiddleware } from './authorize.middleware.js';
 export { default as authorizeOwnerAndAdminMiddleware } from './authorizeOwnerAndAdmin.middleware.js';
 export { default as razorpayWebhookSignatureMiddleware } from './razorpayWebhook.middleware.js';
+export {
+  globalRateLimiterMiddleware,
+  registerRateLimiterMiddleware,
+  loginRateLimiterMiddleware,
+  paymentRateLimiterMiddleware,
+} from './rateLimiter.middleware.js';

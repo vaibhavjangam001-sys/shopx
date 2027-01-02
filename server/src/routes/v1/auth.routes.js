@@ -9,13 +9,18 @@ import {
   loginUserAuthValidator,
   registerUserAuthValidator,
 } from '../../validators/auth/index.js';
-import { validationMiddleware } from '../../middlewares/index.js';
+import {
+  loginRateLimiterMiddleware,
+  registerRateLimiterMiddleware,
+  validationMiddleware,
+} from '../../middlewares/index.js';
 
 const authRouter = Router();
 
 // Register User :-
 authRouter.post(
   '/register',
+  registerRateLimiterMiddleware,
   registerUserAuthValidator,
   validationMiddleware,
   registerUserController
@@ -24,6 +29,7 @@ authRouter.post(
 // Login User :-
 authRouter.post(
   '/login',
+  loginRateLimiterMiddleware,
   loginUserAuthValidator,
   validationMiddleware,
   loginUserController

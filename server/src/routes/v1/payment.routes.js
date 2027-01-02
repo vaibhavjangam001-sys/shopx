@@ -3,6 +3,7 @@ import { ROLES } from '../../constants/index.js';
 import {
   authenticationMiddleware,
   authorizeMiddleware,
+  paymentRateLimiterMiddleware,
   validationMiddleware,
 } from '../../middlewares/index.js';
 import {
@@ -34,6 +35,7 @@ paymentRouter.post(
 paymentRouter.post(
   '/:orderId',
   authenticationMiddleware,
+  paymentRateLimiterMiddleware,
   authorizeMiddleware(ROLES.ADMIN, ROLES.USER),
   createRazorpayOrderValidator,
   validationMiddleware,
